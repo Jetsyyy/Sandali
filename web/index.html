@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    $FLUTTER_BASE_HREF is replaced by `flutter build web --base-href /repo-name/`
+    (needed for GitHub Pages project sites).
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sandali · Isang sandali, isang hakbang.</title>
+  <meta name="description" content="Sandali is a free 3D-styled time manager for students and everyone: labeled study timers with Pomodoro, alarms with your own music, and a fair Planet Race random picker. Works offline.">
+  <meta name="theme-color" content="#0E1233">
+  <meta name="color-scheme" content="dark light">
+
+  <!-- Open Graph / link previews -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sandali · Isang sandali, isang hakbang.">
+  <meta property="og:description" content="Labeled timers, alarms with your own music, and a fair Planet Race picker. Install it as an app, works offline.">
+  <meta property="og:image" content="og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Sandali · One moment, one step.">
+  <meta name="twitter:image" content="og-image.png">
+
+  <!-- iOS / PWA -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Sandali">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    html, body { margin: 0; height: 100%; background: #0E1233; overscroll-behavior: none; }
+    #splash {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 14px;
+      background: radial-gradient(circle at 75% 15%, #3b2a8a 0, transparent 45%),
+                  linear-gradient(180deg, #0E1233, #2A1A5E);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #fff; z-index: 10; transition: opacity .2s ease;
+    }
+    #splash.hide { opacity: 0; pointer-events: none; }
+    #splash svg { width: 180px; height: 180px; animation: bob 1.6s ease-in-out infinite; }
+    #splash h1 { margin: 0; font-size: 44px; font-weight: 900; letter-spacing: 1px; }
+    #splash p { margin: 0; opacity: .8; font-style: italic; }
+    .bar { width: 160px; height: 6px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
+    .bar i { display: block; width: 40%; height: 100%; border-radius: 6px; background: linear-gradient(90deg,#FFB547,#FF7A6B);
+             animation: load 1.2s ease-in-out infinite; }
+    .blink { animation: blink 4s infinite; transform-origin: center 74px; }
+    @keyframes bob { 50% { transform: translateY(-8px); } }
+    @keyframes load { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+    @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+  </style>
+</head>
+<body>
+  <!-- Lightweight branded loading screen shown while Flutter loads. -->
+  <div id="splash" role="progressbar" aria-label="Loading Sandali">
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <defs>
+        <radialGradient id="b" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#B6A3FF"/><stop offset=".55" stop-color="#7B5CF5"/><stop offset="1" stop-color="#4A32B8"/></radialGradient>
+        <radialGradient id="a" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#FFE0A8"/><stop offset=".6" stop-color="#FFB547"/><stop offset="1" stop-color="#D9800F"/></radialGradient>
+      </defs>
+      <ellipse cx="100" cy="188" rx="46" ry="7" fill="rgba(0,0,0,.25)"/>
+      <path d="M70 44 Q42 18 38 30 Q40 52 50 60Z M130 44 Q158 18 162 30 Q160 52 150 60Z" fill="url(#b)"/>
+      <ellipse cx="46" cy="124" rx="17" ry="37" fill="#6A4DE6"/><ellipse cx="154" cy="124" rx="17" ry="37" fill="#6A4DE6"/>
+      <ellipse cx="100" cy="105" rx="65" ry="75" fill="url(#b)"/>
+      <ellipse cx="100" cy="128" rx="42" ry="46" fill="#F4ECFF"/>
+      <g class="blink">
+        <circle cx="76" cy="74" r="20" fill="url(#a)"/><circle cx="124" cy="74" r="20" fill="url(#a)"/>
+        <circle cx="76" cy="74" r="17" fill="#fff"/><circle cx="124" cy="74" r="17" fill="#fff"/>
+        <circle cx="77" cy="76" r="9" fill="#0E1233"/><circle cx="125" cy="76" r="9" fill="#0E1233"/>
+      </g>
+      <path d="M92 90 Q100 86 108 90 Q102 104 100 106 Q98 104 92 90Z" fill="url(#a)"/>
+      <circle cx="100" cy="150" r="28" fill="url(#a)"/><circle cx="100" cy="150" r="22" fill="#fff"/>
+      <circle cx="83" cy="124" r="7" fill="#FF7A6B"/><circle cx="117" cy="124" r="7" fill="#FF7A6B"/>
+      <path d="M100 150 L100 137 M100 150 L110 154" stroke="#0E1233" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="78" cy="178" rx="14" ry="7" fill="url(#a)"/><ellipse cx="122" cy="178" rx="14" ry="7" fill="url(#a)"/>
+    </svg>
+    <h1>Sandali</h1>
+    <p>Isang sandali, isang hakbang.</p>
+    <div class="bar"><i></i></div>
+    <noscript><p>Sandali needs JavaScript to run.</p></noscript>
+  </div>
+
+  <script>
+    // Hide the splash once Flutter has drawn its first frame.
+    window.addEventListener('flutter-first-frame', function () {
+      var s = document.getElementById('splash');
+      if (!s) return;
+      s.classList.add('hide');
+      setTimeout(function () { s.remove(); }, 300);
+    });
+    // Offline support + background notifications.
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('SW failed', e); });
+      });
+    }
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
