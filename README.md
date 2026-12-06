@@ -11,6 +11,7 @@ anyone who wants to use their time better. One Flutter codebase ships as an
 | **Labeled timers** | Hours, minutes, seconds and a label ("Review Biology Ch. 3"), several at once, a sound per timer, +1 min, quick presets (5/10/15/25/45/60) and your own saved presets, Pomodoro cycles, history with daily and weekly totals |
 | **Alarms** | 12h/24h, once, daily, weekdays, weekends or custom days, built-in sounds or **your own music** (MP3/M4A/WAV/OGG/FLAC) with a start point, preview, gradual volume, snooze settings, a math wake-up check, auto-stop, "Rings in 7 hr 25 min" |
 | **Planet Race** | A fair random picker for 2 to 20 names with 4 modes: **Winner**, **Top 3 podium**, **Full order** ("who presents first") and **Teams** (2–6 balanced teams). Customize each planet (color, rocky/gas/ringed/icy/lava, face emoji), save lists, 3-2-1 countdown, place badges at the finish line, confetti, "remove winner & race again", share the result as an image, fullscreen for classrooms |
+| **Talk to the owl** | Tap the owl (home, timer, progress, side rail) and it hops, hoots softly and answers in a speech bubble: Taglish greetings by time of day, cheering on your running timer, your streak, goal and next exam, owl fun facts, and shortcuts like "Start 25 min". Keep tapping and it gets playful |
 | **Owl levels & streaks** | XP for every focused minute, levels with owl ranks (Owlet → Time Sage), a daily streak 🔥, a daily focus goal ring, a 7-day chart and 14 badges (Night owl, Early bird, Deep focus, Week warrior…). Level-ups are celebrated with confetti |
 | **Exam countdowns** | "Biology finals in 12 days" on the home screen next to your next alarm, with study tips as the date gets closer |
 | **Focus sounds** | Rain, ocean, brown noise, fan and night crickets, generated in-house, looping with a volume slider. They pause on their own while a timer or alarm rings |
@@ -109,6 +110,7 @@ lib/
     audio.dart               ringing with fallback and fade-in, previews, web audio unlock
     backup.dart              JSON export/import
     stats.dart               XP, levels, streaks, badges (pure Dart, tested)
+    owl_talk.dart            what the owl says, based on what you're doing (tested)
     theme.dart, time_utils.dart
   platform/
     platform_services.dart   interfaces: AlarmScheduler, NotificationService,
@@ -121,6 +123,7 @@ lib/
     planet_race/ race_engine (fair order, teams), planet_painter, race_setup_screen, race_screen
     progress/    level strip, progress page (stats, week chart, goal, badges), level-up celebration
     countdowns/  exam/event countdowns (home strip + manage screen)
+    owl/         talking owl: tap → hop, hoot, speech bubble with quick actions
     settings/    settings, reliability check, battery help, sounds manager, permission intro
   widgets/       clay (claymorphism), owl mascot, 3D clock ring, space background,
                  confetti, sound picker

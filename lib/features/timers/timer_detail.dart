@@ -8,9 +8,9 @@ import '../../core/time_utils.dart';
 import '../../widgets/ambient_card.dart';
 import '../../widgets/clay.dart';
 import '../../widgets/clock_ring.dart';
-import '../../widgets/owl.dart';
 import '../../widgets/sound_picker.dart';
 import '../../widgets/space_background.dart';
+import '../owl/talking_owl.dart';
 import 'timers_screen.dart';
 
 /// Big, focused view of one timer with the 3D clock ring.
@@ -63,7 +63,7 @@ class TimerDetailScreen extends ConsumerWidget {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            OwlMascot(mood: ref.watch(owlMoodProvider), size: size * 0.32),
+                            TalkingOwl(mood: ref.watch(owlMoodProvider), size: size * 0.32),
                             FittedBox(
                               child: Text(formatClock(rem),
                                   style: TextStyle(

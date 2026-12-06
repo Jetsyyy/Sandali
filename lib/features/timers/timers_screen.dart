@@ -16,6 +16,7 @@ import '../countdowns/countdowns.dart';
 import '../progress/progress.dart';
 import 'history_screen.dart';
 import 'timer_detail.dart';
+import '../owl/talking_owl.dart';
 import 'timer_editor.dart';
 
 /// Mascot mood derived from app state.
@@ -147,7 +148,7 @@ class _Header extends ConsumerWidget {
         children: [
           Row(
             children: [
-              OwlMascot(mood: mood, size: 112),
+              TalkingOwl(mood: mood, size: 112),
               const SizedBox(width: 6),
               Expanded(
                 child: Column(

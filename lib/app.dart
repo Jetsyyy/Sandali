@@ -17,6 +17,7 @@ import 'features/settings/settings_screen.dart';
 import 'features/timers/timer_editor.dart';
 import 'features/timers/timers_screen.dart';
 import 'widgets/owl.dart';
+import 'features/owl/talking_owl.dart';
 import 'widgets/space_background.dart';
 
 final navKey = GlobalKey<NavigatorState>();
@@ -201,7 +202,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                     padding: EdgeInsets.only(top: 12, bottom: 20),
                     child: Column(
                       children: [
-                        OwlMascot(size: 64),
+                        TalkingOwl(size: 64),
                         Text('Sandali', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                       ],
                     ),

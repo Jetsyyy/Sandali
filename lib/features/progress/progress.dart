@@ -14,6 +14,7 @@ import '../../widgets/clay.dart';
 import '../../widgets/common.dart';
 import '../../widgets/space_background.dart';
 import '../../widgets/confetti.dart';
+import '../owl/talking_owl.dart';
 import '../../widgets/owl.dart';
 
 String shortMinutes(int seconds) {
@@ -232,7 +233,7 @@ class ProgressScreen extends ConsumerWidget {
               color: card,
               child: Row(
                 children: [
-                  OwlMascot(mood: s.todaySeconds >= goal * 60 ? OwlMood.celebrating : OwlMood.idle, size: 110),
+                  TalkingOwl(mood: s.todaySeconds >= goal * 60 ? OwlMood.celebrating : OwlMood.idle, size: 110),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
