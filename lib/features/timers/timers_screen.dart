@@ -7,10 +7,13 @@ import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/time_utils.dart';
+import '../../widgets/ambient_card.dart';
 import '../../widgets/clay.dart';
 import '../../widgets/clock_ring.dart';
 import '../../widgets/common.dart';
 import '../../widgets/owl.dart';
+import '../countdowns/countdowns.dart';
+import '../progress/progress.dart';
 import 'history_screen.dart';
 import 'timer_detail.dart';
 import 'timer_editor.dart';
@@ -86,7 +89,14 @@ class TimersScreen extends ConsumerWidget {
                   children: [
                     SizedBox(
                       width: 340,
-                      child: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 8, 100), children: [header, quick]),
+                      child: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 8, 100), children: [
+                        header,
+                        const SizedBox(height: 12),
+                        const UpNextStrip(),
+                        quick,
+                        const SizedBox(height: 16),
+                        const AmbientCard(),
+                      ]),
                     ),
                     Expanded(
                       child: ListView(
@@ -101,9 +111,13 @@ class TimersScreen extends ConsumerWidget {
                   children: [
                     const NoticesBanner(),
                     header,
+                    const SizedBox(height: 12),
+                    const UpNextStrip(),
+                    if (timers.isNotEmpty) ...[const SectionTitle('Your timers'), list],
                     quick,
-                    if (timers.isNotEmpty) const SectionTitle('Your timers'),
-                    list,
+                    const SizedBox(height: 16),
+                    const AmbientCard(),
+                    if (timers.isEmpty) list,
                   ],
                 ),
         ),
@@ -119,11 +133,6 @@ class _Header extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = DateTime.now();
-    final history = ref.watch(historyProvider);
-    final today = startOfDay(now);
-    final focusedToday = history
-        .where((e) => e.kind == HistoryKind.timer && e.status == HistoryStatus.completed && !e.at.isBefore(today))
-        .fold<int>(0, (a, e) => a + e.seconds);
     final msg = switch (mood) {
       OwlMood.focused => 'Focus mode. I\'m keeping time for you.',
       OwlMood.sleeping => 'Break time, rest your eyes.',
@@ -132,32 +141,27 @@ class _Header extends ConsumerWidget {
       OwlMood.idle => 'What will you focus on?',
     };
     return Clay(
-      padding: const EdgeInsets.fromLTRB(8, 8, 18, 8),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
       color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF2B2370) : const Color(0xFFF1ECFF),
-      child: Row(
+      child: Column(
         children: [
-          OwlMascot(mood: mood, size: 128),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(greeting(now), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
-                const SizedBox(height: 4),
-                Text(msg, style: const TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: SandaliColors.amber.withValues(alpha: 0.25),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text('Today: ${humanDuration(Duration(seconds: focusedToday)).replaceAll('less than a minute', '0 min')} focused',
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+          Row(
+            children: [
+              OwlMascot(mood: mood, size: 112),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(greeting(now), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
+                    const SizedBox(height: 4),
+                    Text(msg, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
+          const LevelStrip(),
         ],
       ),
     );

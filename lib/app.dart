@@ -11,6 +11,7 @@ import 'core/theme.dart';
 import 'features/alarms/alarms_screen.dart';
 import 'features/alarms/ringing_screen.dart';
 import 'features/planet_race/race_setup_screen.dart';
+import 'features/progress/progress.dart';
 import 'features/settings/permission_intro_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/timers/timer_editor.dart';
@@ -244,7 +245,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         return KeyEventResult.ignored;
       },
       child: SpaceBackground(
-        child: Scaffold(
+        child: ProgressCelebrations(
+          child: Scaffold(
           body: Column(
             children: [
               const _SoundUnlockBanner(),
@@ -261,6 +263,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                       NavigationDestination(icon: Icon(d.icon), selectedIcon: Icon(d.selected), label: d.label),
                   ],
                 ),
+          ),
         ),
       ),
     );

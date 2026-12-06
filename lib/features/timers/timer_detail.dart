@@ -5,6 +5,7 @@ import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/time_utils.dart';
+import '../../widgets/ambient_card.dart';
 import '../../widgets/clay.dart';
 import '../../widgets/clock_ring.dart';
 import '../../widgets/owl.dart';
@@ -108,6 +109,8 @@ class TimerDetailScreen extends ConsumerWidget {
                         trailing: const Icon(Icons.chevron_right_rounded),
                       ),
                     ),
+                    const SizedBox(height: 16),
+                    const AmbientCard(compact: true),
                   ],
                 ),
               ),

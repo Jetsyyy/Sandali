@@ -129,6 +129,35 @@ class _TimerEditorState extends ConsumerState<TimerEditor> {
                   prefixIcon: Icon(Icons.label_rounded),
                 ),
               ),
+              Builder(builder: (context) {
+                // Recent labels (most recent first, unique, breaks excluded).
+                final seen = <String>{};
+                final recent = <String>[];
+                for (final e in ref.read(historyProvider)) {
+                  if (e.kind != HistoryKind.timer) continue;
+                  final l = e.label.split(' · ').first.trim();
+                  if (l.isEmpty || RegExp(r'^[\d:]+$').hasMatch(l) || !seen.add(l.toLowerCase())) continue;
+                  recent.add(l);
+                  if (recent.length == 6) break;
+                }
+                if (recent.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final l in recent)
+                        ActionChip(
+                          avatar: const Icon(Icons.history_rounded, size: 16),
+                          label: Text(l),
+                          tooltip: 'Use label "$l"',
+                          onPressed: () => setState(() => _label.text = l),
+                        ),
+                    ],
+                  ),
+                );
+              }),
               const SizedBox(height: 12),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

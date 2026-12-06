@@ -65,6 +65,7 @@ class SandaliAudio {
   /// back to the built-in chime: an alarm must never ring silently.
   Future<void> startRinging(String ref, {int startOffsetSec = 0, int fadeSec = 0}) async {
     await stopRinging();
+    await AmbientPlayer.instance.duck(true);
     final p = await _newPlayer(alarm: true);
     _ring = p;
     Future<bool> tryPlay(AudioSource src, int offset) async {
@@ -109,6 +110,7 @@ class SandaliAudio {
     _fade = null;
     final p = _ring;
     _ring = null;
+    if (p != null) unawaited(AmbientPlayer.instance.duck(false));
     if (p != null) {
       try {
         await p.stop();
@@ -184,5 +186,76 @@ class SandaliAudio {
       final session = await AudioSession.instance;
       await session.configure(const AudioSessionConfiguration.music());
     } catch (_) {}
+  }
+}
+
+enum AmbientSound {
+  rain('Rain', '🌧️'),
+  ocean('Ocean', '🌊'),
+  brown('Brown noise', '🟤'),
+  fan('Fan', '🌀'),
+  night('Night', '🌙');
+
+  final String title;
+  final String emoji;
+  const AmbientSound(this.title, this.emoji);
+  String get asset => 'assets/ambient/$name.m4a';
+}
+
+/// Looping background sounds for focus. Pauses itself while an alarm or timer
+/// rings so it never covers the ring, then continues.
+class AmbientPlayer {
+  AmbientPlayer._();
+  static final instance = AmbientPlayer._();
+
+  final current = ValueNotifier<AmbientSound?>(null);
+  AudioPlayer? _p;
+  double _volume = 0.6;
+  bool _ducked = false;
+
+  Future<void> toggle(AmbientSound s, {double? volume}) =>
+      current.value == s ? stop() : play(s, volume: volume);
+
+  Future<void> play(AmbientSound s, {double? volume}) async {
+    if (volume != null) _volume = volume;
+    await stop();
+    current.value = s;
+    final p = AudioPlayer();
+    _p = p;
+    try {
+      await p.setAudioSource(AudioSource.asset(s.asset));
+      await p.setLoopMode(LoopMode.one);
+      await p.setVolume(_volume);
+      if (!_ducked) unawaited(p.play());
+    } catch (e) {
+      debugPrint('ambient failed: $e');
+      if (_p == p) await stop();
+    }
+  }
+
+  Future<void> setVolume(double v) async {
+    _volume = v;
+    await _p?.setVolume(v);
+  }
+
+  Future<void> duck(bool on) async {
+    _ducked = on;
+    final p = _p;
+    if (p == null) return;
+    try {
+      on ? await p.pause() : unawaited(p.play());
+    } catch (_) {}
+  }
+
+  Future<void> stop() async {
+    final p = _p;
+    _p = null;
+    current.value = null;
+    if (p != null) {
+      try {
+        await p.stop();
+        await p.dispose();
+      } catch (_) {}
+    }
   }
 }

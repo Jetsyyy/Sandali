@@ -15,6 +15,7 @@ class Store {
   static const _history = 'history';
   static const _sounds = 'custom_sounds';
   static const _settings = 'settings';
+  static const _countdowns = 'countdowns';
 
   late final Box<String> timers;
   late final Box<String> alarms;
@@ -23,6 +24,7 @@ class Store {
   late final Box<String> history;
   late final Box<String> sounds;
   late final Box<String> settings;
+  late final Box<String> countdowns;
 
   Future<void> open() async {
     await Hive.initFlutter('sandali');
@@ -33,6 +35,7 @@ class Store {
     history = await Hive.openBox<String>(_history);
     sounds = await Hive.openBox<String>(_sounds);
     settings = await Hive.openBox<String>(_settings);
+    countdowns = await Hive.openBox<String>(_countdowns);
   }
 
   static Map<String, dynamic> _m(String s) => Map<String, dynamic>.from(jsonDecode(s));

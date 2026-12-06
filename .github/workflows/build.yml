@@ -9,8 +9,6 @@ on:
 
 permissions:
   contents: write   # attach the APK to GitHub Releases on tags
-  pages: write
-  id-token: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -58,17 +56,26 @@ jobs:
           keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
           keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
           EOF
+      # Universal APK (works on every phone) + smaller per-CPU APKs.
       - run: flutter build apk --release
       - run: cp build/app/outputs/flutter-apk/app-release.apk sandali.apk
+      - run: flutter build apk --release --split-per-abi
+      - run: |
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk sandali-arm64.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk sandali-armv7.apk
+          ls -la sandali*.apk
       - uses: actions/upload-artifact@v4
         with:
           name: sandali-apk
-          path: sandali.apk
-      - name: Attach APK to the GitHub release
+          path: sandali*.apk
+      - name: Attach APKs to the GitHub release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: sandali.apk
+          files: |
+            sandali.apk
+            sandali-arm64.apk
+            sandali-armv7.apk
 
   web:
     needs: test
@@ -80,24 +87,12 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      # --base-href must be "/<repo-name>/" for a GitHub Pages project site.
-      # --no-web-resources-cdn bundles CanvasKit so the PWA works offline.
+      # The website itself is deployed by Vercel (vercel.json); this job only
+      # checks that it builds and keeps a downloadable copy.
       - run: >
           flutter build web --release --no-web-resources-cdn
-          --base-href "/${{ github.event.repository.name }}/"
           --dart-define=SANDALI_APK_URL=https://github.com/${{ github.repository }}/releases/latest/download/sandali.apk
-      - run: cp build/web/index.html build/web/404.html
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-artifact@v4
         with:
+          name: sandali-web
           path: build/web
-
-  deploy-pages:
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-    needs: web
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4

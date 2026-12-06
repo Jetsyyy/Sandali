@@ -30,28 +30,47 @@ class _RaceSetupScreenState extends ConsumerState<RaceSetupScreen> {
   String? _groupId;
   String _groupName = '';
   final _add = TextEditingController();
+  final _addFocus = FocusNode();
 
   @override
   void dispose() {
     _add.dispose();
+    _addFocus.dispose();
     super.dispose();
   }
 
   void _addNames() {
     // Accepts one name or a comma/line separated list (paste a class list!).
-    final names = _add.text.split(RegExp(r'[,\n]')).map((e) => e.trim()).where((e) => e.isNotEmpty);
+    final names = _add.text.split(RegExp(r'[,\n]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    if (names.isEmpty) {
+      toast(context, 'Type a name first');
+      _addFocus.requestFocus();
+      return;
+    }
     final room = 20 - _racers.length;
     if (room <= 0) {
       toast(context, 'Up to 20 racers');
       return;
     }
+    final added = names.take(room).toList();
     setState(() {
-      for (final n in names.take(room)) {
+      for (final n in added) {
         _racers = [..._racers, makeRacer(n, _racers.length)];
       }
       _add.clear();
     });
+    final skipped = names.length - added.length;
+    toast(context, added.length == 1 ? 'Added ${added.first} (${_racers.length}/20)' : 'Added ${added.length} racers${skipped > 0 ? ' ($skipped over the limit of 20)' : ''}');
+    _addFocus.requestFocus();
   }
+
+  void _shuffleLooks() => setState(() {
+        final colors = [...planetPalette]..shuffle();
+        _racers = [
+          for (final (i, r) in _racers.indexed)
+            r.copyWith(color: colors[i % colors.length], style: PlanetStyle.values[(i + DateTime.now().millisecond) % PlanetStyle.values.length])
+        ];
+      });
 
   Future<void> _saveGroup() async {
     final c = TextEditingController(text: _groupName);
@@ -110,7 +129,7 @@ class _RaceSetupScreenState extends ConsumerState<RaceSetupScreen> {
                     SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Fair random picker: every planet has the same chance. The winner is drawn securely before the race starts.',
+                        'Fair random picker: every planet has the same chance. The full finishing order is drawn securely before the race starts.',
                         style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -161,7 +180,10 @@ class _RaceSetupScreenState extends ConsumerState<RaceSetupScreen> {
                   Expanded(
                     child: TextField(
                       controller: _add,
+                      focusNode: _addFocus,
+                      textInputAction: TextInputAction.next,
                       onSubmitted: (_) => _addNames(),
+                      onEditingComplete: () {}, // keep the keyboard open for the next name
                       decoration: const InputDecoration(
                         hintText: 'Add a name, or paste names separated by commas',
                         prefixIcon: Icon(Icons.person_add_alt_1_rounded),
@@ -193,6 +215,63 @@ class _RaceSetupScreenState extends ConsumerState<RaceSetupScreen> {
                     ),
                   ),
                 ).animate().fadeIn(duration: 200.ms),
+              if (_racers.length >= 2)
+                Row(
+                  children: [
+                    TextButton.icon(onPressed: _shuffleLooks, icon: const Icon(Icons.palette_rounded), label: const Text('Shuffle looks')),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: () => setState(() => _racers = []),
+                      icon: const Icon(Icons.delete_sweep_rounded),
+                      label: const Text('Clear all'),
+                    ),
+                  ],
+                ),
+              const SectionTitle('What are we picking?'),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final m in RaceMode.values)
+                    _ModeTile(
+                      mode: m,
+                      selected: settings.raceMode == m,
+                      onTap: () => ref.read(settingsProvider.notifier).update((x) => x.copyWith(raceMode: m)),
+                    ),
+                ],
+              ),
+              if (settings.raceMode == RaceMode.teams) ...[
+                const SizedBox(height: 12),
+                Clay(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Row(
+                    children: [
+                      const Expanded(child: Text('Number of teams', style: TextStyle(fontWeight: FontWeight.w700))),
+                      IconButton(
+                        tooltip: 'Fewer teams',
+                        onPressed: settings.teamCount > 2
+                            ? () => ref.read(settingsProvider.notifier).update((x) => x.copyWith(teamCount: x.teamCount - 1))
+                            : null,
+                        icon: const Icon(Icons.remove_circle_outline_rounded),
+                      ),
+                      Text('${settings.teamCount}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                      IconButton(
+                        tooltip: 'More teams',
+                        onPressed: settings.teamCount < 6
+                            ? () => ref.read(settingsProvider.notifier).update((x) => x.copyWith(teamCount: x.teamCount + 1))
+                            : null,
+                        icon: const Icon(Icons.add_circle_outline_rounded),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_racers.length < settings.teamCount * 2)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, left: 4),
+                    child: Text('Add at least ${settings.teamCount * 2} racers for ${settings.teamCount} teams.',
+                        style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600)),
+                  ),
+              ],
               const SectionTitle('Options'),
               Clay(
                 padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
@@ -227,8 +306,48 @@ class _RaceSetupScreenState extends ConsumerState<RaceSetupScreen> {
                 color: SandaliColors.amber,
                 height: 66,
                 expand: true,
-                onPressed: _racers.length >= 2 ? _race : null,
+                onPressed: _racers.length >= 2 && (settings.raceMode != RaceMode.teams || _racers.length >= settings.teamCount * 2) ? _race : null,
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeTile extends StatelessWidget {
+  final RaceMode mode;
+  final bool selected;
+  final VoidCallback onTap;
+  const _ModeTile({required this.mode, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = switch (mode) {
+      RaceMode.winner => '🏆',
+      RaceMode.podium => '🥇',
+      RaceMode.fullOrder => '🔢',
+      RaceMode.teams => '🤝',
+    };
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: '${mode.title}. ${mode.help}',
+      excludeSemantics: true,
+      child: SizedBox(
+        width: 180,
+        child: Clay(
+          onTap: onTap,
+          color: selected ? SandaliColors.purple : null,
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(icon, style: const TextStyle(fontSize: 26)),
+              const SizedBox(height: 4),
+              Text(mode.title, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: selected ? Colors.white : null)),
+              Text(mode.help, style: TextStyle(fontSize: 12, color: selected ? Colors.white70 : null)),
             ],
           ),
         ),

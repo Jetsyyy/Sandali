@@ -23,6 +23,7 @@ class Backup {
       'presets': ref.read(presetsProvider).map((e) => e.toJson()).toList(),
       'raceGroups': ref.read(groupsProvider).map((e) => e.toJson()).toList(),
       'history': ref.read(historyProvider).map((e) => e.toJson()).toList(),
+      'countdowns': ref.read(countdownsProvider).map((e) => e.toJson()).toList(),
     };
     return Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(doc)));
   }
@@ -45,6 +46,7 @@ class Backup {
     final presets = list('presets', TimerPreset.fromJson);
     final groups = list('raceGroups', RaceGroup.fromJson);
     final history = list('history', HistoryEntry.fromJson);
+    final countdowns = list('countdowns', Countdown.fromJson);
     final imported = doc['settings'] == null
         ? null
         : AppSettings.fromJson(Map<String, dynamic>.from(doc['settings']));
@@ -72,7 +74,8 @@ class Backup {
     ref.read(presetsProvider.notifier).replaceAll(presets);
     ref.read(groupsProvider.notifier).replaceAll(groups);
     ref.read(historyProvider.notifier).replaceAll(history);
+    ref.read(countdownsProvider.notifier).replaceAll(countdowns);
     return '${timers.length} timers, ${alarms.length} alarms, ${presets.length} presets, '
-        '${groups.length} race lists, ${history.length} history entries';
+        '${groups.length} race lists, ${countdowns.length} countdowns, ${history.length} history entries';
   }
 }

@@ -10,7 +10,10 @@ anyone who wants to use their time better. One Flutter codebase ships as an
 | --- | --- |
 | **Labeled timers** | Hours, minutes, seconds and a label ("Review Biology Ch. 3"), several at once, a sound per timer, +1 min, quick presets (5/10/15/25/45/60) and your own saved presets, Pomodoro cycles, history with daily and weekly totals |
 | **Alarms** | 12h/24h, once, daily, weekdays, weekends or custom days, built-in sounds or **your own music** (MP3/M4A/WAV/OGG/FLAC) with a start point, preview, gradual volume, snooze settings, a math wake-up check, auto-stop, "Rings in 7 hr 25 min" |
-| **Planet Race** | A fair random picker for 2 to 20 names. Customize each planet (color, rocky/gas/ringed/icy/lava, face emoji), save lists, 3-2-1 countdown, confetti, "remove winner & race again", share the result as an image, fullscreen for classrooms |
+| **Planet Race** | A fair random picker for 2 to 20 names with 4 modes: **Winner**, **Top 3 podium**, **Full order** ("who presents first") and **Teams** (2–6 balanced teams). Customize each planet (color, rocky/gas/ringed/icy/lava, face emoji), save lists, 3-2-1 countdown, place badges at the finish line, confetti, "remove winner & race again", share the result as an image, fullscreen for classrooms |
+| **Owl levels & streaks** | XP for every focused minute, levels with owl ranks (Owlet → Time Sage), a daily streak 🔥, a daily focus goal ring, a 7-day chart and 14 badges (Night owl, Early bird, Deep focus, Week warrior…). Level-ups are celebrated with confetti |
+| **Exam countdowns** | "Biology finals in 12 days" on the home screen next to your next alarm, with study tips as the date gets closer |
+| **Focus sounds** | Rain, ocean, brown noise, fan and night crickets, generated in-house, looping with a volume slider. They pause on their own while a timer or alarm rings |
 
 ---
 
@@ -59,15 +62,19 @@ flutter build web --release --no-web-resources-cdn
 `--no-web-resources-cdn` bundles CanvasKit with the app, so the PWA works
 fully offline after the first visit. CanvasKit is the default renderer.
 
-### Deploy to GitHub Pages
+### CI and releases
 
-**Automatic:** `.github/workflows/build.yml` runs tests, builds the APK and the
-site, and on every push to `main` deploys to Pages. Turn it on once under
-*Repo → Settings → Pages → Source: GitHub Actions*. Push a tag such as `v1.0.0`
-to attach `sandali.apk` to a GitHub Release. The website's
-"Download the Android app" link points to that file.
+`.github/workflows/build.yml` runs analyze + tests and builds the APK and the
+site on every push. Push a tag such as `v1.1.0` to attach `sandali.apk`
+(universal) plus smaller `sandali-arm64.apk` / `sandali-armv7.apk` to a GitHub
+Release. The website's "Download the Android app" link points to `sandali.apk`.
 
-**Manual:**
+### Deploy to Vercel
+
+`vercel.json` + `tool/vercel_build.sh` install Flutter and build the site. Import
+the repo on Vercel and deploy; no settings needed.
+
+### Deploy to GitHub Pages (manual)
 
 ```bash
 flutter build web --release --no-web-resources-cdn --base-href "/sandali/"   # "/<repo-name>/"
@@ -101,6 +108,7 @@ lib/
     engine.dart              reliability core: due checks, restore, ringing, sync
     audio.dart               ringing with fallback and fade-in, previews, web audio unlock
     backup.dart              JSON export/import
+    stats.dart               XP, levels, streaks, badges (pure Dart, tested)
     theme.dart, time_utils.dart
   platform/
     platform_services.dart   interfaces: AlarmScheduler, NotificationService,
@@ -110,7 +118,9 @@ lib/
   features/
     timers/      timers_screen, timer_editor, timer_detail, history_screen
     alarms/      alarms_screen, alarm_editor, ringing_screen
-    planet_race/ race_engine (fair plan), planet_painter, race_setup_screen, race_screen
+    planet_race/ race_engine (fair order, teams), planet_painter, race_setup_screen, race_screen
+    progress/    level strip, progress page (stats, week chart, goal, badges), level-up celebration
+    countdowns/  exam/event countdowns (home strip + manage screen)
     settings/    settings, reliability check, battery help, sounds manager, permission intro
   widgets/       clay (claymorphism), owl mascot, 3D clock ring, space background,
                  confetti, sound picker
@@ -204,13 +214,20 @@ Planet Race, models) is shared.
 * Shortcuts (web/desktop): **Space** start/pause, **R** reset, **N** new timer
   (ignored while typing in a field).
 
-**Planet Race fairness.** `RacePlan.create` draws the winner with
-`Random.secure()` *before* the race. It then builds a position curve for each
+**Planet Race fairness.** `RacePlan.create` draws the whole finishing order
+with a Fisher–Yates shuffle on `Random.secure()` *before* the race, so every
+order (and every winner, podium and team split) is equally likely. Teams are a
+snake draft in finishing order, so sizes differ by at most one. It then builds a position curve for each
 planet, `w(v) = v + Σ aₖ·sin(2πkv)/(2πk)` applied to `u^γ`. Each curve is
 monotonic and lands exactly on the planned finish time. Planets speed up and slow
-down, the winner often comes from behind, and the winner always crosses first.
-`test/logic_test.dart` checks monotonicity over 300 races and uniform wins over
-20,000 races.
+down, the winner often comes from behind, and racers cross in exactly the drawn
+order. `test/logic_test.dart` and `test/features_test.dart` check monotonicity,
+the order, uniform wins and uniform places over 30,000 races.
+
+**XP rules.** 1 XP per focused minute, +10 XP per finished session of 5 min or
+more, +5 XP for dismissing an alarm without snoozing. Pomodoro breaks don't
+count. Everything is computed from history (`core/stats.dart`), so it survives
+backups and restores.
 
 ---
 
@@ -257,5 +274,6 @@ down, the winner often comes from behind, and the winner always crosses first.
 
 ```bash
 python3 tool/gen_sounds.py .                 # built-in sounds → assets/sounds + android res/raw
+python3 tool/gen_ambient.py .                # focus loops → assets/ambient (needs ffmpeg)
 flutter test tool/render_icons_test.dart     # owl → web icons, favicon, OG image, Android icons
 ```

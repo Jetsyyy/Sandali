@@ -523,6 +523,10 @@ class AppSettings {
   final int raceLength; // 0 short, 1 normal, 2 long
   final bool permissionsIntroSeen;
   final int nextNotifId;
+  final int dailyGoalMin;
+  final double ambientVolume;
+  final RaceMode raceMode;
+  final int teamCount;
 
   const AppSettings({
     this.defaultTimerSound = 'builtin:chime',
@@ -537,6 +541,10 @@ class AppSettings {
     this.raceLength = 1,
     this.permissionsIntroSeen = false,
     this.nextNotifId = 100,
+    this.dailyGoalMin = 120,
+    this.ambientVolume = 0.6,
+    this.raceMode = RaceMode.winner,
+    this.teamCount = 2,
   });
 
   AppSettings copyWith({
@@ -552,6 +560,10 @@ class AppSettings {
     int? raceLength,
     bool? permissionsIntroSeen,
     int? nextNotifId,
+    int? dailyGoalMin,
+    double? ambientVolume,
+    RaceMode? raceMode,
+    int? teamCount,
   }) =>
       AppSettings(
         defaultTimerSound: defaultTimerSound ?? this.defaultTimerSound,
@@ -566,6 +578,10 @@ class AppSettings {
         raceLength: raceLength ?? this.raceLength,
         permissionsIntroSeen: permissionsIntroSeen ?? this.permissionsIntroSeen,
         nextNotifId: nextNotifId ?? this.nextNotifId,
+        dailyGoalMin: dailyGoalMin ?? this.dailyGoalMin,
+        ambientVolume: ambientVolume ?? this.ambientVolume,
+        raceMode: raceMode ?? this.raceMode,
+        teamCount: teamCount ?? this.teamCount,
       );
 
   Map<String, dynamic> toJson() => {
@@ -581,6 +597,10 @@ class AppSettings {
         'raceLength': raceLength,
         'permissionsIntroSeen': permissionsIntroSeen,
         'nextNotifId': nextNotifId,
+        'dailyGoalMin': dailyGoalMin,
+        'ambientVolume': ambientVolume,
+        'raceMode': raceMode.name,
+        'teamCount': teamCount,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -596,5 +616,66 @@ class AppSettings {
         raceLength: j['raceLength'] ?? 1,
         permissionsIntroSeen: j['permissionsIntroSeen'] ?? false,
         nextNotifId: j['nextNotifId'] ?? 100,
+        dailyGoalMin: j['dailyGoalMin'] ?? 120,
+        ambientVolume: (j['ambientVolume'] as num?)?.toDouble() ?? 0.6,
+        raceMode: RaceMode.values.asNameMap()[j['raceMode']] ?? RaceMode.winner,
+        teamCount: j['teamCount'] ?? 2,
       );
+}
+
+enum RaceMode { winner, podium, fullOrder, teams }
+
+extension RaceModeX on RaceMode {
+  String get title => switch (this) {
+        RaceMode.winner => 'Winner',
+        RaceMode.podium => 'Top 3',
+        RaceMode.fullOrder => 'Full order',
+        RaceMode.teams => 'Teams',
+      };
+  String get help => switch (this) {
+        RaceMode.winner => 'Pick one winner.',
+        RaceMode.podium => '1st, 2nd and 3rd place.',
+        RaceMode.fullOrder => 'Everyone gets a place: great for "who presents first".',
+        RaceMode.teams => 'Fair random teams, drafted in finishing order.',
+      };
+}
+
+/// "Biology exam in 12 days".
+class Countdown {
+  final String id;
+  final String title;
+  final DateTime date; // local calendar day (time ignored)
+  final String emoji;
+  final int color;
+
+  const Countdown({required this.id, required this.title, required this.date, this.emoji = '📚', this.color = 0xFF7B5CF5});
+
+  /// Whole calendar days from [now] (0 = today, negative = past).
+  int daysLeft(DateTime now) {
+    final a = DateTime.utc(now.year, now.month, now.day);
+    final b = DateTime.utc(date.year, date.month, date.day);
+    return b.difference(a).inDays;
+  }
+
+  Countdown copyWith({String? title, DateTime? date, String? emoji, int? color}) => Countdown(
+      id: id, title: title ?? this.title, date: date ?? this.date, emoji: emoji ?? this.emoji, color: color ?? this.color);
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'date': '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+        'emoji': emoji,
+        'color': color,
+      };
+
+  factory Countdown.fromJson(Map<String, dynamic> j) {
+    final d = DateTime.parse(j['date'] as String);
+    return Countdown(
+      id: j['id'],
+      title: j['title'] ?? 'Event',
+      date: DateTime(d.year, d.month, d.day),
+      emoji: j['emoji'] ?? '📚',
+      color: j['color'] ?? 0xFF7B5CF5,
+    );
+  }
 }

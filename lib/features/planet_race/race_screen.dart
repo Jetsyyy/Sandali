@@ -33,11 +33,14 @@ class _RaceScreenState extends ConsumerState<RaceScreen> with SingleTickerProvid
   late List<Racer> _racers = [...widget.racers];
   final List<Racer> _picked = [];
   late RacePlan _plan;
+  late RaceMode _mode;
+  late int _teamCount;
   late final Ticker _ticker;
   late final PlatformHost _host = ref.read(platformProvider).host;
   Duration _elapsed = Duration.zero;
   _Phase _phase = _Phase.countdown;
   int _lastBeep = -1;
+  int _crossed = 0; // racers past the finish line (for the place badges)
   final _cardKey = GlobalKey();
 
   static const _countdown = 3.0;
@@ -51,7 +54,11 @@ class _RaceScreenState extends ConsumerState<RaceScreen> with SingleTickerProvid
   }
 
   void _newRace() {
-    _plan = RacePlan.create(_racers.length, length: ref.read(settingsProvider).raceLength);
+    final st = ref.read(settingsProvider);
+    _plan = RacePlan.create(_racers.length, length: st.raceLength);
+    _mode = st.raceMode;
+    _teamCount = st.teamCount.clamp(2, math.max(2, _racers.length ~/ 2));
+    _crossed = 0;
     _elapsed = Duration.zero;
     _phase = _Phase.countdown;
     _lastBeep = -1;
@@ -72,7 +79,12 @@ class _RaceScreenState extends ConsumerState<RaceScreen> with SingleTickerProvid
       if (secs >= _countdown) _phase = _Phase.racing;
     } else if (_phase == _Phase.racing) {
       final t = secs - _countdown;
-      if (t >= _plan.winnerTime + 0.6) {
+      final crossed = _plan.order.where((i) => _plan.finishTimes[i] <= t).length;
+      if (crossed > _crossed) {
+        if (_crossed == 0 && _sound) SandaliAudio.instance.effect(BuiltinSound.bell, volume: 0.5);
+        _crossed = crossed;
+      }
+      if (t >= _resultAt + 0.6) {
         _phase = _Phase.done;
         if (_sound) SandaliAudio.instance.effect(BuiltinSound.chime);
       }
@@ -89,6 +101,25 @@ class _RaceScreenState extends ConsumerState<RaceScreen> with SingleTickerProvid
   }
 
   Racer get _winner => _racers[_plan.winner];
+
+  /// Race time at which the result for the current mode is known.
+  double get _resultAt => switch (_mode) {
+        RaceMode.winner => _plan.winnerTime,
+        RaceMode.podium => _plan.finishTimes[_plan.order[math.min(2, _plan.order.length - 1)]],
+        RaceMode.fullOrder || RaceMode.teams => _plan.endTime,
+      };
+
+  String get _shareText {
+    final names = [for (final i in _plan.order) _racers[i].name];
+    return switch (_mode) {
+      RaceMode.winner => '🪐 ${_winner.name} won the Sandali Planet Race!',
+      RaceMode.podium => '🪐 Sandali Planet Race podium: 🥇 ${names[0]}  🥈 ${names[1]}${names.length > 2 ? '  🥉 ${names[2]}' : ''}',
+      RaceMode.fullOrder => '🪐 Sandali Planet Race order:\n${[for (final (i, n) in names.indexed) '${i + 1}. $n'].join('\n')}',
+      RaceMode.teams => '🪐 Sandali Planet Race teams:\n${[
+          for (final (i, t) in RacePlan.teams(_plan.order, _teamCount).indexed) 'Team ${i + 1}: ${t.map((x) => _racers[x].name).join(', ')}'
+        ].join('\n')}',
+    };
+  }
 
   void _raceAgain({required bool removeWinner}) {
     setState(() {
@@ -114,7 +145,7 @@ class _RaceScreenState extends ConsumerState<RaceScreen> with SingleTickerProvid
       if (data == null) return;
       final bytes = data.buffer.asUint8List();
       final name = 'sandali-planet-race-${DateTime.now().millisecondsSinceEpoch}.png';
-      final text = '🪐 ${_winner.name} won the Sandali Planet Race!';
+      final text = _shareText;
       try {
         final r = await SharePlus.instance.share(ShareParams(
           files: [XFile.fromData(bytes, mimeType: 'image/png', name: name)],
@@ -172,7 +203,7 @@ class _RaceScreenState extends ConsumerState<RaceScreen> with SingleTickerProvid
           Positioned.fill(
             child: finishedAll
                 ? const SizedBox()
-                : CustomPaint(painter: _TrackPainter(_racers, _plan, raceT, secs)),
+                : CustomPaint(painter: _TrackPainter(_racers, _plan, raceT, secs, showPlaces: _mode != RaceMode.winner)),
           ),
           if (!finishedAll)
             Positioned(
@@ -194,7 +225,11 @@ class _RaceScreenState extends ConsumerState<RaceScreen> with SingleTickerProvid
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          _phase == _Phase.done ? '🏁 Finish!' : '🚀 Leading: ${_racers[leader].name}',
+                          _phase == _Phase.done
+                              ? '🏁 Finish!'
+                              : _crossed > 0 && _mode != RaceMode.winner
+                                  ? '🏁 $_crossed of ${_racers.length} finished'
+                                  : '🚀 Leading: ${_racers[leader].name}',
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16),
                         ),
                       ),
@@ -212,7 +247,12 @@ class _RaceScreenState extends ConsumerState<RaceScreen> with SingleTickerProvid
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        RepaintBoundary(key: _cardKey, child: _WinnerCard(winner: finishedAll ? null : _winner, picked: _picked)),
+                        RepaintBoundary(
+                          key: _cardKey,
+                          child: finishedAll || _mode == RaceMode.winner
+                              ? _WinnerCard(winner: finishedAll ? null : _winner, picked: _picked)
+                              : _ResultCard(mode: _mode, racers: _racers, plan: _plan, teamCount: _teamCount),
+                        ),
                         const SizedBox(height: 16),
                         Wrap(
                           spacing: 10,
@@ -222,7 +262,7 @@ class _RaceScreenState extends ConsumerState<RaceScreen> with SingleTickerProvid
                             if (!finishedAll) ...[
                               ClayButton(label: 'Race again', icon: Icons.replay_rounded, color: SandaliColors.purple,
                                   onPressed: () => _raceAgain(removeWinner: false)),
-                              if (_racers.length > 2 || _racers.length == 2)
+                              if (_mode == RaceMode.winner)
                                 ClayButton(label: 'Remove winner & race again', icon: Icons.person_remove_rounded,
                                     color: SandaliColors.amber, onPressed: () => _raceAgain(removeWinner: true)),
                             ],
@@ -290,12 +330,169 @@ class _WinnerCard extends StatelessWidget {
   }
 }
 
+class _ResultCard extends StatelessWidget {
+  final RaceMode mode;
+  final List<Racer> racers;
+  final RacePlan plan;
+  final int teamCount;
+  const _ResultCard({required this.mode, required this.racers, required this.plan, required this.teamCount});
+
+  static const _teamColors = [SandaliColors.coral, SandaliColors.mint, SandaliColors.amber, SandaliColors.lavender, Color(0xFF5AB8FF), Color(0xFFFF8AD8)];
+
+  @override
+  Widget build(BuildContext context) {
+    final ordered = [for (final i in plan.order) racers[i]];
+    const title = TextStyle(color: SandaliColors.amber, fontWeight: FontWeight.w900, letterSpacing: 2);
+    final Widget body = switch (mode) {
+      RaceMode.podium => _podium(ordered),
+      RaceMode.teams => _teams(),
+      _ => _list(ordered),
+    };
+    return Clay(
+      color: const Color(0xFF2B2370),
+      padding: const EdgeInsets.all(20),
+      child: DefaultTextStyle(
+        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(switch (mode) {
+              RaceMode.podium => '🏆 PODIUM',
+              RaceMode.teams => '🤝 TEAMS',
+              _ => '🏁 FINISHING ORDER',
+            }, style: title),
+            const SizedBox(height: 12),
+            body,
+            const SizedBox(height: 10),
+            Text('Sandali Planet Race · Isang sandali, isang hakbang.',
+                style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.6))),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _podium(List<Racer> o) {
+    Widget step(int place, double h) {
+      if (place >= o.length) return const SizedBox(width: 96);
+      final medal = ['🥇', '🥈', '🥉'][place];
+      return SizedBox(
+        width: 104,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PlanetAvatar(racer: o[place], size: place == 0 ? 76 : 60),
+            const SizedBox(height: 4),
+            Text(o[place].name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: place == 0 ? 18 : 15, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            Container(
+              height: h,
+              decoration: BoxDecoration(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    [const Color(0xFFFFD66B), const Color(0xFFE4E8F0), const Color(0xFFF0A86A)][place],
+                    [const Color(0xFFE0A21E), const Color(0xFF9EA6B8), const Color(0xFFB8682E)][place],
+                  ],
+                ),
+              ),
+              alignment: Alignment.topCenter,
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(medal, style: const TextStyle(fontSize: 28)),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [step(1, 70), step(0, 100), step(2, 50)],
+        ),
+        if (o.length > 3) ...[
+          const SizedBox(height: 10),
+          Text('Then: ${[for (final (i, r) in o.skip(3).indexed) '${i + 4}. ${r.name}'].join('  ·  ')}',
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75))),
+        ],
+      ],
+    );
+  }
+
+  Widget _list(List<Racer> o) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, r) in o.indexed)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 34,
+                    child: Text(i < 3 ? ['🥇', '🥈', '🥉'][i] : '${i + 1}.',
+                        textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                  ),
+                  PlanetAvatar(racer: r, size: 30),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(r.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+                ],
+              ),
+            ),
+        ],
+      );
+
+  Widget _teams() {
+    final teams = RacePlan.teams(plan.order, teamCount);
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      alignment: WrapAlignment.center,
+      children: [
+        for (final (k, t) in teams.indexed)
+          Container(
+            width: 190,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: _teamColors[k % _teamColors.length].withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: _teamColors[k % _teamColors.length], width: 2),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Team ${k + 1}', style: TextStyle(color: _teamColors[k % _teamColors.length], fontWeight: FontWeight.w900, fontSize: 17)),
+                const SizedBox(height: 6),
+                for (final i in t)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(children: [
+                      PlanetAvatar(racer: racers[i], size: 22),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text(racers[i].name, overflow: TextOverflow.ellipsis)),
+                    ]),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _TrackPainter extends CustomPainter {
   final List<Racer> racers;
   final RacePlan plan;
   final double t; // race seconds
   final double clock; // total seconds (for twinkle)
-  _TrackPainter(this.racers, this.plan, this.t, this.clock);
+  final bool showPlaces;
+  _TrackPainter(this.racers, this.plan, this.t, this.clock, {this.showPlaces = false});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -407,6 +604,24 @@ class _TrackPainter extends CustomPainter {
             ..color = Colors.black.withValues(alpha: 0.35)
             ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.2));
       paintPlanet(canvas, Offset(x, y + bob), racer.style == PlanetStyle.ringed ? r * 0.75 : r, racer, spin: p * 3);
+
+      // Place badge once the planet has crossed the line.
+      if (t >= plan.finishTimes[i] && (showPlaces || plan.winner == i)) {
+        final place = plan.placeOf(i);
+        final br = (r * 0.55).clamp(8.0, 16.0);
+        final c = Offset(x + r * 0.85, y - r * 0.85);
+        final medal = const [Color(0xFFFFC94A), Color(0xFFD9DEE8), Color(0xFFE59A5B)];
+        canvas.drawCircle(c, br, Paint()..color = place < 3 ? medal[place] : Colors.white);
+        canvas.drawCircle(c, br, Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = SandaliColors.navy);
+        final lp = TextPainter(
+          text: TextSpan(text: '${place + 1}', style: TextStyle(fontSize: br * 1.1, fontWeight: FontWeight.w900, color: SandaliColors.navy)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        lp.paint(canvas, c - Offset(lp.width / 2, lp.height / 2));
+      }
     }
   }
 

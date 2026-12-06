@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../platform/platform_services.dart';
 import 'models.dart';
+import 'stats.dart';
 import 'storage.dart';
 import 'time_utils.dart';
 
@@ -530,6 +531,32 @@ class HistoryNotifier extends Notifier<List<HistoryEntry>> {
 
 final historyProvider = NotifierProvider<HistoryNotifier, List<HistoryEntry>>(HistoryNotifier.new);
 
+// ----------------------------------------------------------- countdowns ---
+
+class CountdownsNotifier extends Notifier<List<Countdown>> {
+  Store get _s => ref.read(storeProvider);
+  @override
+  List<Countdown> build() => _s.readAll(_s.countdowns, Countdown.fromJson)..sort((a, b) => a.date.compareTo(b.date));
+
+  void save(Countdown c) {
+    _s.put(_s.countdowns, c.id, c.toJson());
+    final exists = state.any((x) => x.id == c.id);
+    state = (exists ? [for (final x in state) x.id == c.id ? c : x] : [...state, c])..sort((a, b) => a.date.compareTo(b.date));
+  }
+
+  void remove(String id) {
+    _s.countdowns.delete(id);
+    state = state.where((c) => c.id != id).toList();
+  }
+
+  void replaceAll(List<Countdown> items) {
+    _s.replaceAll(_s.countdowns, {for (final c in items) c.id: c.toJson()});
+    state = items..sort((a, b) => a.date.compareTo(b.date));
+  }
+}
+
+final countdownsProvider = NotifierProvider<CountdownsNotifier, List<Countdown>>(CountdownsNotifier.new);
+
 // -------------------------------------------------------------- notices ---
 
 /// One-off messages such as "Biology finished at 10:32 while Sandali was closed".
@@ -551,3 +578,12 @@ class FocusedTimerNotifier extends Notifier<String?> {
 }
 
 final focusedTimerProvider = NotifierProvider<FocusedTimerNotifier, String?>(FocusedTimerNotifier.new);
+
+// ---------------------------------------------------------------- stats ---
+
+/// Recomputed when history changes, plus once a minute so "today" rolls over.
+final statsProvider = Provider<FocusStats>((ref) {
+  final history = ref.watch(historyProvider);
+  final minute = ref.watch(nowProvider.select((n) => n.millisecondsSinceEpoch ~/ 60000));
+  return FocusStats.compute(history, DateTime.fromMillisecondsSinceEpoch(minute * 60000));
+});
